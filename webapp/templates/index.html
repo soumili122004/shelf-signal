@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shelf Signal · Book Popularity Predictor</title>
+  <meta name="description" content="Predict which books readers will love from reviews, descriptions and catalog data.">
+
+  <!-- Apply the saved theme before first paint to avoid a flash of the wrong colours. -->
+  <script>
+    (function () {
+      const saved = localStorage.getItem("theme");
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = saved || (prefersDark ? "dark" : "light");
+    })();
+  </script>
+
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <meta name="theme-color" content="#5b8a68">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#predict">Skip to the predictor</a>
+
+  <!-- ============================== Top bar ============================== -->
+  <header class="topbar">
+    <div class="container topbar__inner">
+      <a class="brand" href="#top" aria-label="Shelf Signal home">
+        <svg class="brand__icon" viewBox="0 0 32 32" aria-hidden="true">
+          <rect class="logo-bg" width="32" height="32" rx="9"></rect>
+          <rect class="logo-b1" x="7" y="10" width="4.6" height="15" rx="1.2"></rect>
+          <rect class="logo-b2" x="13.2" y="6.5" width="4.6" height="18.5" rx="1.2"></rect>
+          <rect class="logo-b3" x="19.6" y="10.5" width="4.6" height="14.5" rx="1.2" transform="rotate(-9 21.9 17.7)"></rect>
+          <rect class="logo-shelf" x="6" y="25.6" width="20" height="1.6" rx="0.8"></rect>
+        </svg>
+        <span>Shelf Signal</span>
+      </a>
+
+      <nav class="nav" aria-label="Sections">
+        <a href="#predict" class="nav__link">Predict</a>
+        <a href="#explore" class="nav__link">Explore</a>
+        <a href="#model" class="nav__link">Model</a>
+        <a href="#pipeline" class="nav__link">Pipeline</a>
+      </nav>
+
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch colour theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"></circle><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ============================== Hero ============================== -->
+    <section class="hero">
+      <div class="hero__glow" aria-hidden="true"></div>
+      <div class="container hero__inner">
+        <p class="eyebrow">Machine learning for an online bookstore</p>
+        <h1 class="hero__title">Find the books <em>readers will love</em>.</h1>
+        <p class="hero__lead">
+          Shelf Signal reads reviews, descriptions, prices and helpfulness votes, then estimates
+          whether a book is likely to become popular, and explains why.
+        </p>
+        <div class="hero__actions">
+          <a class="btn btn--primary" href="#predict">Try the predictor</a>
+          <a class="btn btn--ghost" href="#explore">Explore the data</a>
+        </div>
+
+        <dl class="stats" id="hero-stats">
+          <div class="stat"><dt>Books analysed</dt><dd data-stat="books">–</dd></div>
+          <div class="stat"><dt>Test accuracy</dt><dd data-stat="accuracy">–</dd></div>
+          <div class="stat"><dt>ROC-AUC</dt><dd data-stat="roc_auc">–</dd></div>
+          <div class="stat"><dt>Lift over guessing</dt><dd data-stat="lift">–</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ============================== Predict ============================== -->
+    <section class="section" id="predict">
+      <div class="container">
+        <header class="section__header reveal">
+          <p class="eyebrow">Predict</p>
+          <h2>How popular could this book be?</h2>
+          <p class="section__lead">Describe a book, or start from an example. The prediction updates as you type.</p>
+        </header>
+
+        <div class="presets reveal" role="group" aria-label="Example books">
+          <span class="presets__label">Start from</span>
+          <button class="chip" type="button" data-preset="loved">A well-loved novel</button>
+          <button class="chip" type="button" data-preset="mixed">A mixed-review cookbook</button>
+          <button class="chip" type="button" data-preset="struggling">A struggling manual</button>
+          <button class="chip chip--outline" type="button" id="random-book">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M18 4l2 3-2 3M18 14l2 3-2 3"></path></svg>
+            Random catalog book
+          </button>
+        </div>
+
+        <div class="predict-grid">
+          <!-- Form -->
+          <form class="card form reveal" id="book-form" novalidate>
+            <div class="form__row">
+              <label class="field field--wide">
+                <span class="field__label">Title</span>
+                <input name="title" type="text" placeholder="e.g. The Silent River" autocomplete="off">
+              </label>
+            </div>
+
+            <div class="form__row form__row--3">
+              <label class="field">
+                <span class="field__label">Category</span>
+                <select name="category" id="category-select">
+                  <option value="">Unknown</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field__label">Price ($)</span>
+                <input name="price" type="number" min="0" step="0.01" placeholder="14.99">
+              </label>
+              <label class="field">
+                <span class="field__label">Authors</span>
+                <input name="authors" type="text" placeholder="Comma separated" autocomplete="off">
+              </label>
+            </div>
+
+            <fieldset class="field votes">
+              <legend class="field__label">Review helpfulness votes</legend>
+              <div class="votes__inputs">
+                <label><input name="helpful_votes" type="number" min="0" step="1" value="0" aria-label="Helpful votes"> found it helpful</label>
+                <span class="votes__of">of</span>
+                <label><input name="total_votes" type="number" min="0" step="1" value="0" aria-label="Total votes"> total votes</label>
+              </div>
+              <div class="votes__bar" aria-hidden="true"><span id="votes-bar-fill"></span></div>
+            </fieldset>
+
+            <label class="field">
+              <span class="field__label">Review summary</span>
+              <input name="review_summary" type="text" placeholder="e.g. A must read" autocomplete="off">
+            </label>
+
+            <label class="field">
+              <span class="field__label">Review text</span>
+              <textarea name="review_text" rows="4" placeholder="What did a reader say about it?"></textarea>
+            </label>
+
+            <label class="field">
+              <span class="field__label">Description</span>
+              <textarea name="description" rows="3" placeholder="The publisher's description"></textarea>
+            </label>
+
+            <div class="form__footer">
+              <p class="form__error" id="form-error" role="alert"></p>
+              <button class="btn btn--ghost btn--small" type="reset">Clear</button>
+              <button class="btn btn--primary btn--small" type="submit">Predict</button>
+            </div>
+          </form>
+
+          <!-- Result -->
+          <aside class="card result reveal" id="result" aria-live="polite">
+            <div class="result__empty" id="result-empty">
+              <div class="result__empty-art" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+              <p>Fill in a few fields or pick an example to see the prediction.</p>
+            </div>
+
+            <div class="result__content" id="result-content" hidden>
+              <div class="result__head">
+                <div class="gauge" id="gauge">
+                  <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle class="gauge__track" cx="60" cy="60" r="52"></circle>
+                    <circle class="gauge__value" cx="60" cy="60" r="52" id="gauge-value"></circle>
+                  </svg>
+                  <div class="gauge__label">
+                    <strong id="gauge-number">0</strong>
+                    <span>percentile</span>
+                  </div>
+                </div>
+                <div>
+                  <span class="verdict" id="verdict">–</span>
+                  <p class="result__summary" id="result-summary"></p>
+                  <p class="result__meta" id="result-meta"></p>
+                </div>
+              </div>
+
+              <div class="drivers">
+                <div>
+                  <h3 class="drivers__title drivers__title--up">Lifting it up</h3>
+                  <ul class="drivers__list" id="drivers-up"></ul>
+                </div>
+                <div>
+                  <h3 class="drivers__title drivers__title--down">Holding it back</h3>
+                  <ul class="drivers__list" id="drivers-down"></ul>
+                </div>
+              </div>
+              <p class="note">
+                Numeric signals are compared with an average catalog book. Impacts are the model's
+                own weights for this book, not guarantees.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== Explore ============================== -->
+    <section class="section section--tinted" id="explore">
+      <div class="container">
+        <header class="section__header reveal">
+          <p class="eyebrow">Explore</p>
+          <h2>What the catalog tells us</h2>
+          <p class="section__lead">Pick a category to see how readers rated review helpfulness, and how it relates to popularity.</p>
+        </header>
+
+        <div class="card reveal">
+          <div class="card__header">
+            <div>
+              <h3>Review helpfulness by category</h3>
+              <p class="muted">Share of "helpful" votes per review. Most reviews cluster near 1.0.</p>
+            </div>
+          </div>
+          <div class="category-chips" id="category-chips" role="tablist" aria-label="Categories"></div>
+          <div class="explore-grid">
+            <div class="chart-box chart-box--tall"><canvas id="helpfulness-chart" aria-label="Helpfulness histogram"></canvas></div>
+            <dl class="category-facts" id="category-facts"></dl>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card reveal">
+            <h3>Popularity rate by category</h3>
+            <p class="muted">Click a bar to inspect that category above.</p>
+            <div class="chart-box chart-box--tall"><canvas id="category-chart" aria-label="Popularity by category"></canvas></div>
+          </div>
+          <div class="card reveal">
+            <h3>More votes, more popular</h3>
+            <p class="muted">Share of popular books by number of helpfulness votes.</p>
+            <div class="chart-box chart-box--tall"><canvas id="votes-chart" aria-label="Popularity by vote count"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card reveal">
+          <h3>Cleaning the messy data</h3>
+          <p class="muted">Raw prices like "$12.99" or "N/A", votes like "7/9" and list strings like "['Fiction']" were converted to proper types.</p>
+          <div class="quality" id="quality"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== Model ============================== -->
+    <section class="section" id="model">
+      <div class="container">
+        <header class="section__header reveal">
+          <p class="eyebrow">Model</p>
+          <h2>How well it predicts</h2>
+          <p class="section__lead" id="model-lead">Three models were tuned with 5-fold cross-validation and then tested on books they never saw.</p>
+        </header>
+
+        <div class="metric-tiles reveal" id="metric-tiles"></div>
+
+        <div class="grid-2">
+          <div class="card reveal">
+            <h3>Model comparison</h3>
+            <p class="muted">Cross-validated accuracy against always guessing the most common label.</p>
+            <div class="chart-box"><canvas id="model-chart" aria-label="Model comparison"></canvas></div>
+          </div>
+          <div class="card reveal">
+            <h3>Confusion matrix</h3>
+            <p class="muted">Held-out test books. Hover a cell for details.</p>
+            <div class="confusion" id="confusion"></div>
+            <p class="confusion__caption" id="confusion-caption">&nbsp;</p>
+          </div>
+        </div>
+
+        <div class="card reveal">
+          <div class="card__header">
+            <div>
+              <h3>Strongest signals</h3>
+              <p class="muted">The words and features the model weighs most heavily.</p>
+            </div>
+            <div class="segmented" role="tablist" aria-label="Feature direction">
+              <button type="button" class="segmented__btn is-active" data-direction="Popular">Toward popular</button>
+              <button type="button" class="segmented__btn" data-direction="Unpopular">Toward unpopular</button>
+            </div>
+          </div>
+          <div class="chart-box chart-box--tall"><canvas id="features-chart" aria-label="Top features"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== Pipeline ============================== -->
+    <section class="section section--tinted" id="pipeline">
+      <div class="container">
+        <header class="section__header reveal">
+          <p class="eyebrow">Pipeline</p>
+          <h2>From messy catalog to prediction</h2>
+          <p class="section__lead">Every step lives in one reusable scikit-learn pipeline. Select a step to know more.</p>
+        </header>
+        <ol class="steps reveal" id="steps"></ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <span>Shelf Signal · Book popularity predictor</span>
+      <span class="muted">Built with scikit-learn, Flask and Chart.js</span>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
