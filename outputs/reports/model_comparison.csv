@@ -1,0 +1,4 @@
+model,cv_accuracy,cv_std,mean_fit_time,params
+LinearSVC,0.7320593011219529,0.01579140375159358,0.1149932861328125,"{'classifier__C': 0.03, 'preprocess__review_text__ngram_range': (1, 1), 'preprocess__title': 'drop'}"
+LogisticRegression,0.729240927978179,0.015260454846531228,0.10830302238464355,"{'classifier__C': 0.1, 'preprocess__review_text__max_features': 2000, 'preprocess__review_text__ngram_range': (1, 1), 'preprocess__title': 'drop'}"
+RandomForestClassifier,0.7213975598628342,0.018027990347106886,1.7406140327453614,"{'classifier__max_depth': 40, 'classifier__max_features': 'sqrt', 'classifier__min_samples_leaf': 1, 'classifier__n_estimators': 300}"

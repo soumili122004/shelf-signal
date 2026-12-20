@@ -1,0 +1,71 @@
+======================================================================
+EDA SUMMARY
+======================================================================
+Raw shape:     (4060, 9)
+Cleaned shape: (3989, 13)
+Exact duplicate rows in raw data: 59
+Rows with a missing label in raw data: 12
+
+Raw label spellings (before normalising):
+popularity
+Unpopular     1999
+Popular       1841
+ unpopular      71
+ popular        54
+UNPOPULAR       47
+POPULAR         36
+NaN             12
+
+Data types after cleaning:
+title                 string[python]
+price                        float64
+review/helpfulness            object
+review/summary        string[python]
+review/text           string[python]
+description           string[python]
+authors                       object
+categories                    object
+popularity                    object
+helpful_votes                float64
+total_votes                  float64
+main_category                 object
+n_authors                    float64
+
+Missing values after cleaning (%):
+description    15.0
+price          10.8
+authors         5.0
+n_authors       5.0
+categories      3.2
+
+Target balance (cleaned):
+popularity
+Unpopular    0.522
+Popular      0.478
+
+Numeric summary (cleaned):
+         price  helpful_votes  total_votes  n_authors
+count  3557.00        3989.00      3989.00    3791.00
+mean     18.71           2.52         2.95       1.29
+std      11.71           2.23         2.27       0.62
+min       2.55           0.00         0.00       1.00
+25%      11.05           1.00         1.00       1.00
+50%      15.85           2.00         3.00       1.00
+75%      23.46           4.00         4.00       1.00
+max     194.52          18.00        18.00       3.00
+
+Popularity rate by main category:
+main_category
+Religion                     0.558
+Fiction                      0.547
+Biography & Autobiography    0.516
+Self-Help                    0.512
+Juvenile Fiction             0.496
+Cooking                      0.485
+Unknown                      0.442
+Business & Economics         0.441
+Travel                       0.410
+History                      0.406
+Poetry                       0.380
+Science                      0.371
+Computers                    0.335
